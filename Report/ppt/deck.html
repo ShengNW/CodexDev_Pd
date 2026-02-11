@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D点云分割进展汇报</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* 1. THE SETUP */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #1e1e1e;
+            display: grid;
+            gap: 20px;
+            grid-template-columns: 1fr;
+            margin: 0;
+            min-height: 100vh;
+            padding: 20px 0;
+            place-items: center;
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+        }
+
+        .slide-container {
+            align-items: center;
+            background-color: #ffffff;
+            border-radius: 0; /* Sharp corners for professional look */
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            height: 720px;
+            justify-content: center;
+            overflow: hidden;
+            padding: 50px 60px;
+            position: relative;
+            width: 1280px;
+        }
+
+        /* 2. TYPOGRAPHY */
+        h1, h2, h3 {
+            color: #111827;
+            margin: 0;
+            font-weight: 700;
+        }
+
+        h1 {
+            font-size: 56px;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+
+        .slide-title {
+            font-size: 42px;
+            margin-bottom: 30px;
+            width: 100%;
+            text-align: left;
+            border-bottom: 3px solid #3b82f6;
+            padding-bottom: 15px;
+        }
+
+        p, li, td, th {
+            color: #374151;
+            font-size: 20px;
+            line-height: 1.5;
+        }
+        
+        li {
+            margin-bottom: 12px;
+        }
+
+        .mono-text {
+            font-family: 'JetBrains Mono', monospace;
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            color: #dc2626;
+        }
+
+        /* 3. LAYOUT HELPERS */
+        .content-area {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+        }
+
+        .full-image-container {
+            width: 100%;
+            height: 500px; /* Fixed height for image area */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+
+        .full-image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Table Styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        th {
+            background-color: #f3f4f6;
+            font-weight: 600;
+            text-align: left;
+            padding: 12px 16px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+        
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        /* Progress Bar Styling */
+        .progress-wrapper {
+            width: 100%;
+            margin-top: 20px;
+        }
+        .progress-bar-bg {
+            background-color: #e5e7eb;
+            height: 30px;
+            border-radius: 15px;
+            width: 100%;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            background-color: #3b82f6;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 15px;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .log-box {
+            background-color: #1f2937;
+            color: #10b981;
+            font-family: 'JetBrains Mono', monospace;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 5px solid #10b981;
+        }
+
+        /* Comparison Grid for Slide 5-7 */
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+
+        /* Tag Styling */
+        .tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .tag.completed { background-color: #dcfce7; color: #166534; }
+        .tag.progress { background-color: #dbeafe; color: #1e40af; }
+        .tag.pending { background-color: #f3f4f6; color: #374151; }
+
+    </style>
+</head>
+<body>
+
+<!-- Slide 1: Title -->
+<div class="slide-container" id="slide1">
+    <div class="content-area" style="text-align: center;">
+        <h1 style="font-size: 64px; color: #1f2937; margin-bottom: 20px;">
+            基于 GLA 模块的<br>
+            <span style="color: #3b82f6;">3D 点云分割研究</span>
+        </h1>
+        <p style="font-size: 24px; color: #6b7280; margin-bottom: 40px;">
+            项目进展汇报与实验结果展示
+        </p>
+        <div style="display: flex; justify-content: center; gap: 40px;">
+            <div>
+                <i class="fa-regular fa-calendar" style="margin-right: 8px; color: #3b82f6;"></i>
+                2026-01-22
+            </div>
+            <div>
+                <i class="fa-solid fa-users" style="margin-right: 8px; color: #3b82f6;"></i>
+                汇报人：算法组
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 2: Goals & Milestones -->
+<div class="slide-container" id="slide2">
+    <h2 class="slide-title">阶段目标与当前里程碑</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <h3 style="margin-bottom: 20px; color: #3b82f6;">Phase 2 核心目标</h3>
+                <p>在 PointNet++ 基线上引入全局-局部注意力（GLA）模块，验证其在 S3DIS 数据集上的有效性。</p>
+                <br>
+                <h3 style="margin-bottom: 20px;">当前状态</h3>
+                <ul style="list-style: none; padding: 0;">
+                    <li>
+                        <span class="tag completed"><i class="fa-solid fa-check"></i> 已完成</span>
+                        <strong>GLA 模块开发：</strong> 核心注意力机制代码已实现。
+                    </li>
+                    <li>
+                        <span class="tag completed"><i class="fa-solid fa-check"></i> 已完成</span>
+                        <strong>可插拔架构：</strong> A/B/C 模块已实现配置化开关。
+                    </li>
+                    <li>
+                        <span class="tag progress"><i class="fa-solid fa-spinner fa-spin"></i> 进行中</span>
+                        <strong>基线复现：</strong> Area 5 全量训练正在运行中。
+                    </li>
+                </ul>
+            </div>
+            <div style="background: #f8fafc; padding: 30px; border-radius: 12px; border: 1px dashed #cbd5e1;">
+                <h3 style="text-align: center; margin-bottom: 20px;">实验矩阵 (Experiment Matrix)</h3>
+                <ul style="font-family: 'JetBrains Mono', monospace; font-size: 18px;">
+                    <li>[Ready] Config 1: Baseline (PointNet++)</li>
+                    <li>[Ready] Config 2: Baseline + GLA-A</li>
+                    <li>[Ready] Config 3: Baseline + GLA-B</li>
+                    <li>[Ready] Config 4: Baseline + GLA-C</li>
+                    <li>[Ready] Config 5: Baseline + GLA-AB</li>
+                    <li>[Ready] Config 6: Baseline + GLA-ABC</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 3: Old Baseline Results -->
+<div class="slide-container" id="slide3">
+    <h2 class="slide-title">旧 Baseline 量化结果 <span class="tag completed">已完成</span></h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <p>我们已整理旧版 PointNet++ 在 S3DIS Area 5 上的最优指标。</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>评价指标</th>
+                            <th>分数 (%)</th>
+                            <th>说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Overall Acc</strong></td>
+                            <td style="color: #2563eb; font-weight: bold;">87.72</td>
+                            <td>整体准确率，全局一致性较好</td>
+                        </tr>
+                        <tr>
+                            <td><strong>mAcc</strong></td>
+                            <td>70.11</td>
+                            <td>平均类别准确率</td>
+                        </tr>
+                        <tr>
+                            <td><strong>mIoU</strong></td>
+                            <td style="color: #16a34a; font-weight: bold;">62.58</td>
+                            <td>Best Checkpoint @ Epoch 64</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="margin-top: 20px; font-size: 16px; color: #6b7280;">* 评估时间: 2026-01-06 17:01:44</p>
+            </div>
+            <div class="full-image-container">
+                <!-- Using provided source filename -->
+                <img src="../assets/ppt_ready/final_metrics_bar.png" alt="柱状图展示 OA, mAcc, mIoU 指标">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 4: Training Curves -->
+<div class="slide-container" id="slide4">
+    <h2 class="slide-title">训练动态 (收敛曲线)</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div style="text-align: center;">
+                <h3 style="font-size: 20px; margin-bottom: 10px;">训练损失 (Loss)</h3>
+                <div class="full-image-container" style="height: 400px;">
+                    <img src="../assets/ppt_ready/train_curve.png" alt="训练 Loss 曲线显示收敛">
+                </div>
+            </div>
+            <div style="text-align: center;">
+                <h3 style="font-size: 20px; margin-bottom: 10px;">验证集 mIoU</h3>
+                <div class="full-image-container" style="height: 400px;">
+                    <img src="../assets/ppt_ready/val_miou_curve.png" alt="验证集 mIoU 曲线在 Epoch 64 达到峰值">
+                </div>
+            </div>
+        </div>
+        <p style="text-align: center; margin-top: 20px;">
+            <strong>观察结论：</strong> 模型训练过程收敛稳定，在 <span class="mono-text">Epoch 64</span> 处泛化性能达到最优。
+        </p>
+    </div>
+</div>
+
+<!-- Slide 5: Qualitative - Block 0 -->
+<div class="slide-container" id="slide5">
+    <h2 class="slide-title">定性分析：Block 0 对比</h2>
+    <div class="content-area">
+        <div class="comparison-grid">
+            <div class="full-image-container" style="height: 520px; background: white; border: none;">
+                <!-- Using provided source filename -->
+                <img src="../assets/ppt_ready/block0_gt_pred_grid.png" alt="Block 0 GT vs Pred 对比图 (Top/Side/Iso 视角)">
+            </div>
+            <div style="display: flex; justify-content: space-around; font-weight: bold; color: #4b5563;">
+                <span>真值 Ground Truth (左)</span>
+                <span>vs</span>
+                <span>预测 Prediction (右)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 6: Qualitative - Block 1 -->
+<div class="slide-container" id="slide6">
+    <h2 class="slide-title">定性分析：Block 1 对比</h2>
+    <div class="content-area">
+        <div class="comparison-grid">
+            <div class="full-image-container" style="height: 520px; background: white; border: none;">
+                <!-- Using provided source filename -->
+                <img src="../assets/ppt_ready/block1_gt_pred_grid.png" alt="Block 1 GT vs Pred 对比图">
+            </div>
+            <div style="display: flex; justify-content: space-around; font-weight: bold; color: #4b5563;">
+                <span>真值 Ground Truth (左)</span>
+                <span>vs</span>
+                <span>预测 Prediction (右)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 7: Qualitative - Block 2 -->
+<div class="slide-container" id="slide7">
+    <h2 class="slide-title">定性分析：Block 2 对比</h2>
+    <div class="content-area">
+        <div class="comparison-grid">
+            <div class="full-image-container" style="height: 520px; background: white; border: none;">
+                <!-- Using provided source filename -->
+                <img src="../assets/ppt_ready/block2_gt_pred_grid.png" alt="Block 2 GT vs Pred 对比图">
+            </div>
+            <div style="display: flex; justify-content: space-around; font-weight: bold; color: #4b5563;">
+                <span>真值 Ground Truth (左)</span>
+                <span>vs</span>
+                <span>预测 Prediction (右)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 8: Current Progress -->
+<div class="slide-container" id="slide8">
+    <h2 class="slide-title">当前训练进度快照 <span class="tag progress">进行中</span></h2>
+    <div class="content-area">
+        <p style="margin-bottom: 20px;">为了确保后续消融实验的严谨性，我们正在严格复现 Base 模型的全量训练。</p>
+        
+        <div class="progress-wrapper">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                <strong>Training Progress (Epoch)</strong>
+                <span>39 / 100</span>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" style="width: 39%;">39%</div>
+            </div>
+        </div>
+
+        <div class="log-box">
+            <div><i class="fa-solid fa-terminal"></i> tail -f train_log.txt</div>
+            <br>
+            [2026-01-22 21:47:56] Epoch [39/100] Batch [204/512]<br>
+            -------------------------------------------------<br>
+            > Loss ....... : 1.032<br>
+            > Accuracy ... : 0.960<br>
+            > Status ..... : Learning rate decay active<br>
+            > Est. Time .. : 14h 20m remaining<br>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 9: Summary -->
+<div class="slide-container" id="slide9">
+    <h2 class="slide-title">本周工作总结</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <h3 style="color: #16a34a; margin-bottom: 20px;">
+                    <i class="fa-solid fa-code-commit"></i> 开发进展
+                </h3>
+                <ul>
+                    <li><strong>功能开发完成：</strong> GLA 模块的代码实现与单元测试已通过。</li>
+                    <li><strong>配置灵活性：</strong> 完成了 A/B/C/AB/ABC 多模式的可配置化开关。</li>
+                    <li><strong>可复现性：</strong> 锁定了随机种子，确保新一轮对比实验结果可复现。</li>
+                </ul>
+            </div>
+            <div>
+                <h3 style="color: #d97706; margin-bottom: 20px;">
+                    <i class="fa-solid fa-flask"></i> 实验进展
+                </h3>
+                <ul>
+                    <li><strong>配置就绪：</strong> 6 个独立的 `.yaml` 配置文件已准备就绪，用于消融实验。</li>
+                    <li><strong>流程验证：</strong> 自动化测试脚本已链接至训练流程，确保练完即测。</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 10: Next Steps -->
+<div class="slide-container" id="slide10">
+    <h2 class="slide-title">下一步计划与风险提示</h2>
+    <div class="content-area">
+        <div class="two-column" style="align-items: start;">
+            <div>
+                <h3 style="margin-bottom: 20px;">近期计划</h3>
+                <ul style="list-style: none; padding: 0;">
+                    <li>
+                        <i class="fa-regular fa-square" style="color: #3b82f6;"></i>
+                        <strong>完成基线训练：</strong> 等待 Epoch 100 跑完，自动运行测试集，更新 Base 指标。
+                    </li>
+                    <li>
+                        <i class="fa-regular fa-square" style="color: #3b82f6;"></i>
+                        <strong>启动消融实验：</strong> 并行启动 Config A, B, C 的训练任务。
+                    </li>
+                    <li>
+                        <i class="fa-regular fa-square" style="color: #3b82f6;"></i>
+                        <strong>可视化对比：</strong> 确保持用完全相同的 Block ID (0/1/2) 生成新模型的对比图，保证公平性。
+                    </li>
+                </ul>
+            </div>
+            <div style="background: #fef2f2; padding: 30px; border-radius: 12px; border: 1px solid #fecaca;">
+                <h3 style="color: #dc2626; margin-bottom: 15px;">
+                    <i class="fa-solid fa-triangle-exclamation"></i> 风险与缓解措施
+                </h3>
+                <p style="font-size: 18px;">
+                    <strong>计算资源限制：</strong> 单卡串行训练较慢（约 24h/模型）。
+                </p>
+                <p style="font-size: 18px; margin-top: 10px;">
+                    <strong>缓解措施：</strong> 我们计划下周将消融实验迁移至多卡集群，并行运行 A/B/C 实验以加速进度。
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

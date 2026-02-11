@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D点云分割进展汇报</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        /* 1. THE SETUP */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #1e1e1e;
+            display: grid;
+            gap: 20px;
+            grid-template-columns: 1fr;
+            margin: 0;
+            min-height: 100vh;
+            padding: 20px 0;
+            place-items: center;
+            font-family: 'Inter', 'Noto Sans SC', sans-serif;
+        }
+
+        /* Presentation mode (single-slide view) */
+        body.present {
+            background-color: #111827;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            overflow: hidden;
+        }
+
+        body.present .slide-container {
+            display: none;
+            margin: 0;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+        }
+
+        body.present .slide-container.active {
+            display: flex;
+        }
+
+        /* Presenter HUD */
+        .hud {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: 'JetBrains Mono', monospace;
+            z-index: 9999;
+            display: none;
+        }
+
+        body.present .hud {
+            display: block;
+        }
+
+        .slide-container {
+            align-items: center;
+            background-color: #ffffff;
+            border-radius: 0; /* Sharp corners for professional look */
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            display: flex;
+            flex-direction: column;
+            height: 720px;
+            justify-content: center;
+            overflow: hidden;
+            padding: 50px 60px;
+            position: relative;
+            width: 1280px;
+        }
+
+        /* 2. TYPOGRAPHY */
+        h1, h2, h3 {
+            color: #111827;
+            margin: 0;
+            font-weight: 700;
+        }
+
+        h1 {
+            font-size: 56px;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+
+        .slide-title {
+            font-size: 42px;
+            margin-bottom: 30px;
+            width: 100%;
+            text-align: left;
+            border-bottom: 3px solid #3b82f6;
+            padding-bottom: 15px;
+        }
+
+        p, li, td, th {
+            color: #374151;
+            font-size: 20px;
+            line-height: 1.5;
+        }
+        
+        li {
+            margin-bottom: 12px;
+        }
+
+        .mono-text {
+            font-family: 'JetBrains Mono', monospace;
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.9em;
+            color: #dc2626;
+        }
+
+        /* 3. LAYOUT HELPERS */
+        .content-area {
+            display: flex;
+            flex-direction: column;
+            flex-grow: 1;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            width: 100%;
+            height: 100%;
+            align-items: center;
+        }
+
+        .full-image-container {
+            width: 100%;
+            height: 500px; /* Fixed height for image area */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+        }
+
+        .full-image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Table Styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        th {
+            background-color: #f3f4f6;
+            font-weight: 600;
+            text-align: left;
+            padding: 12px 16px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+        
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        /* Progress Bar Styling */
+        .progress-wrapper {
+            width: 100%;
+            margin-top: 20px;
+        }
+        .progress-bar-bg {
+            background-color: #e5e7eb;
+            height: 30px;
+            border-radius: 15px;
+            width: 100%;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            background-color: #3b82f6;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 15px;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .log-box {
+            background-color: #1f2937;
+            color: #10b981;
+            font-family: 'JetBrains Mono', monospace;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border-left: 5px solid #10b981;
+        }
+
+        /* Comparison Grid for Slide 5-7 */
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            height: 100%;
+        }
+
+        /* Tag Styling */
+        .tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .tag.completed { background-color: #dcfce7; color: #166534; }
+        .tag.progress { background-color: #dbeafe; color: #1e40af; }
+        .tag.pending { background-color: #f3f4f6; color: #374151; }
+
+</style>
+</head>
+<body>
+
+<!-- HUD (presentation mode only) -->
+<div class="hud" id="hud">1 / 10</div>
+
+<!-- Slide 1: Title -->
+<div class="slide-container" id="slide1">
+    <div class="content-area" style="text-align: center;">
+        <h1 style="font-size: 64px; color: #1f2937; margin-bottom: 20px;">
+            基于 GLA 模块的<br>
+            <span style="color: #3b82f6;">3D 点云分割研究</span>
+        </h1>
+        <p style="font-size: 24px; color: #6b7280; margin-bottom: 40px;">
+            项目进展汇报与实验结果展示
+        </p>
+        <div style="display: flex; justify-content: center; gap: 40px;">
+            <div>
+                <i class="fa-regular fa-calendar" style="margin-right: 8px; color: #3b82f6;"></i>
+                2026-01-22
+            </div>
+            <div>
+                <i class="fa-solid fa-users" style="margin-right: 8px; color: #3b82f6;"></i>
+                汇报人：算法组
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 2: Goals & Milestones -->
+<div class="slide-container" id="slide2">
+    <h2 class="slide-title">阶段目标与当前里程碑</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <h3 style="margin-bottom: 20px; color: #3b82f6;">Phase 2 核心目标</h3>
+                <p>在 PointNet++ 基线上引入全局-局部注意力（GLA）模块，验证其在 S3DIS 数据集上的有效性。</p>
+                <br>
+                <h3 style="margin-bottom: 20px;">当前状态</h3>
+                <ul style="list-style: none; padding: 0;">
+                    <li>
+                        <span class="tag completed"><i class="fa-solid fa-check"></i> 已完成</span>
+                        <strong>GLA 模块开发：</strong> 核心注意力机制代码已实现。
+                    </li>
+                    <li>
+                        <span class="tag completed"><i class="fa-solid fa-check"></i> 已完成</span>
+                        <strong>可插拔架构：</strong> A/B/C 模块已实现配置化开关。
+                    </li>
+                    <li>
+                        <span class="tag progress"><i class="fa-solid fa-spinner fa-spin"></i> 进行中</span>
+                        <strong>基线复现：</strong> Area 5 全量训练正在运行中。
+                    </li>
+                </ul>
+            </div>
+            <div style="background: #f8fafc; padding: 30px; border-radius: 12px; border: 1px dashed #cbd5e1;">
+                <h3 style="text-align: center; margin-bottom: 20px;">实验矩阵 (Experiment Matrix)</h3>
+                <ul style="font-family: 'JetBrains Mono', monospace; font-size: 18px;">
+                    <li>[Ready] Config 1: Baseline (PointNet++)</li>
+                    <li>[Ready] Config 2: Baseline + GLA-A</li>
+                    <li>[Ready] Config 3: Baseline + GLA-B</li>
+                    <li>[Ready] Config 4: Baseline + GLA-C</li>
+                    <li>[Ready] Config 5: Baseline + GLA-AB</li>
+                    <li>[Ready] Config 6: Baseline + GLA-ABC</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 3: Old Baseline Results -->
+<div class="slide-container" id="slide3">
+    <h2 class="slide-title">旧 Baseline 量化结果 <span class="tag completed">已完成</span></h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <p>我们已整理旧版 PointNet++ 在 S3DIS Area 5 上的最优指标。</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>评价指标</th>
+                            <th>分数 (%)</th>
+                            <th>说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Overall Acc</strong></td>
+                            <td style="color: #2563eb; font-weight: bold;">87.72</td>
+                            <td>整体准确率，全局一致性较好</td>
+                        </tr>
+                        <tr>
+                            <td><strong>mAcc</strong></td>
+                            <td>70.11</td>
+                            <td>平均类别准确率</td>
+                        </tr>
+                        <tr>
+                            <td><strong>mIoU</strong></td>
+                            <td style="color: #16a34a; font-weight: bold;">62.58</td>
+                            <td>Best Checkpoint @ Epoch 64</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="margin-top: 20px; font-size: 16px; color: #6b7280;">* 评估时间: 2026-01-06 17:01:44</p>
+            </div>
+            <div class="full-image-container">
+                <!-- Using provided source filename -->
+                <img src="assets/final_metrics_bar.png" alt="柱状图展示 OA, mAcc, mIoU 指标">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 4: Training Curves -->
+<div class="slide-container" id="slide4">
+    <h2 class="slide-title">训练动态 (收敛曲线)</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div style="text-align: center;">
+                <h3 style="font-size: 20px; margin-bottom: 10px;">训练损失 (Loss)</h3>
+                <div class="full-image-container" style="height: 400px;">
+                    <img src="assets/train_curve.png" alt="训练 Loss 曲线显示收敛">
+                </div>
+            </div>
+            <div style="text-align: center;">
+                <h3 style="font-size: 20px; margin-bottom: 10px;">验证集 mIoU</h3>
+                <div class="full-image-container" style="height: 400px;">
+                    <img src="assets/val_miou_curve.png" alt="验证集 mIoU 曲线在 Epoch 64 达到峰值">
+                </div>
+            </div>
+        </div>
+        <p style="text-align: center; margin-top: 20px;">
+            <strong>观察结论：</strong> 模型训练过程收敛稳定，在 <span class="mono-text">Epoch 64</span> 处泛化性能达到最优。
+        </p>
+    </div>
+</div>
+
+<!-- Slide 5: Qualitative - Block 0 -->
+<div class="slide-container" id="slide5">
+    <h2 class="slide-title">定性分析：Block 0 对比</h2>
+    <div class="content-area">
+        <div class="comparison-grid">
+            <div class="full-image-container" style="height: 520px; background: white; border: none;">
+                <!-- Using provided source filename -->
+                <img src="assets/block0_gt_pred_grid.png" alt="Block 0 GT vs Pred 对比图 (Top/Side/Iso 视角)">
+            </div>
+            <div style="display: flex; justify-content: space-around; font-weight: bold; color: #4b5563;">
+                <span>真值 Ground Truth (左)</span>
+                <span>vs</span>
+                <span>预测 Prediction (右)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 6: Qualitative - Block 1 -->
+<div class="slide-container" id="slide6">
+    <h2 class="slide-title">定性分析：Block 1 对比</h2>
+    <div class="content-area">
+        <div class="comparison-grid">
+            <div class="full-image-container" style="height: 520px; background: white; border: none;">
+                <!-- Using provided source filename -->
+                <img src="assets/block1_gt_pred_grid.png" alt="Block 1 GT vs Pred 对比图">
+            </div>
+            <div style="display: flex; justify-content: space-around; font-weight: bold; color: #4b5563;">
+                <span>真值 Ground Truth (左)</span>
+                <span>vs</span>
+                <span>预测 Prediction (右)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 7: Qualitative - Block 2 -->
+<div class="slide-container" id="slide7">
+    <h2 class="slide-title">定性分析：Block 2 对比</h2>
+    <div class="content-area">
+        <div class="comparison-grid">
+            <div class="full-image-container" style="height: 520px; background: white; border: none;">
+                <!-- Using provided source filename -->
+                <img src="assets/block2_gt_pred_grid.png" alt="Block 2 GT vs Pred 对比图">
+            </div>
+            <div style="display: flex; justify-content: space-around; font-weight: bold; color: #4b5563;">
+                <span>真值 Ground Truth (左)</span>
+                <span>vs</span>
+                <span>预测 Prediction (右)</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 8: New Baseline Completed -->
+<div class="slide-container" id="slide8">
+    <h2 class="slide-title">新基线完成（GLA 关闭） <span class="tag completed">已完成</span></h2>
+    <div class="content-area">
+        <p style="margin-bottom: 18px;">
+            为保证后续消融对比公平，我们在<strong>新代码路径（GLA 开关全关）</strong>下重新训练 Base。
+            训练已完成并测试，结果如下（对比旧 baseline）。
+        </p>
+
+        <div class="two-column" style="align-items: start;">
+            <div>
+                <h3 style="margin-bottom: 12px; color: #3b82f6;">新基线结果（S3DIS Area-5）</h3>
+                <ul>
+                    <li><strong>Best Epoch：</strong>E70</li>
+                    <li><strong>OA：</strong>86.78</li>
+                    <li><strong>mAcc：</strong>67.53</li>
+                    <li><strong>mIoU：</strong>60.95</li>
+                    <li><strong>日志时间：</strong>2026-01-23 12:16:54</li>
+                </ul>
+                <div class="log-box" style="margin-top: 12px;">
+                    <div><i class="fa-solid fa-terminal"></i> ptpp_base_test.log（关键行）</div>
+                    <br>
+                    [01/23 12:16:54] Best ckpt @E70, test_oa 86.78, test_macc 67.53, test_miou 60.95
+                </div>
+            </div>
+
+            <div>
+                <h3 style="margin-bottom: 12px; color: #111827;">与旧基线对比（同数据集口径）</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>指标</th>
+                            <th>旧 Baseline</th>
+                            <th>新 Baseline</th>
+                            <th>差值</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>OA</td>
+                            <td>87.72</td>
+                            <td>86.78</td>
+                            <td>-0.94</td>
+                        </tr>
+                        <tr>
+                            <td>mAcc</td>
+                            <td>70.11</td>
+                            <td>67.53</td>
+                            <td>-2.58</td>
+                        </tr>
+                        <tr>
+                            <td>mIoU</td>
+                            <td>62.58</td>
+                            <td>60.95</td>
+                            <td>-1.63</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="margin-top: 10px; font-size: 16px; color: #6b7280;">
+                    说明：新基线用于消融对比的公平锚点（GLA 关闭），旧基线为阶段性历史成果。
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 9: Summary -->
+<div class="slide-container" id="slide9">
+    <h2 class="slide-title">本周工作总结</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <h3 style="color: #16a34a; margin-bottom: 20px;">
+                    <i class="fa-solid fa-code-commit"></i> 开发进展
+                </h3>
+                <ul>
+                    <li><strong>GLA 新增与插入点：</strong> 在 Block 的 LocalAggregation 位置新增 GLA，构造与 forward 内完成接入，可替换/并联原 LocalAggregation 且保持输入输出维度一致。</li>
+                    <li><strong>A/B/C 实现细节：</strong> A 走“LocalAggregation→GLA”串联，B 走 LocalAggregation 与 GLA 并联后融合，C 走 GLA 替换 LocalAggregation；分支逻辑已落在 block forward 内。</li>
+                    <li><strong>开关化实现：</strong> 通过 cfg 的 mode/flags 控制 A/B/C/AB/ABC 组合，在模块初始化与 forward 路由中按模式启停分支，无需改训练脚本。</li>
+                </ul>
+            </div>
+            <div>
+                <h3 style="color: #d97706; margin-bottom: 20px;">
+                    <i class="fa-solid fa-flask"></i> 实验进展
+                </h3>
+                <ul>
+                    <li><strong>配置就绪：</strong> base/A/B/C/AB/ABC 共 6 份 cfg 已整理到位，参数命名与插入点保持一致，随时可跑消融。</li>
+                    <li><strong>实验状态：</strong> 新的 baseline 正在跑；后续 A/B/C 等消融会迁移到多卡并行，缩短整体周期。</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 10: GLA Design Rationale -->
+<div class="slide-container" id="slide10">
+    <h2 class="slide-title">GLA 设计思路与技术路线</h2>
+    <div class="content-area">
+        <div class="two-column">
+            <div>
+                <h3 style="color: #2563eb; margin-bottom: 16px;">
+                    <i class="fa-solid fa-compass-drafting"></i> 设计思路
+                </h3>
+                <ul>
+                    <li><strong>问题定位：</strong> LocalAggregation 的局部表达稳定，但全局-局部交互仍可加强。</li>
+                    <li><strong>改造目标：</strong> 在不改动主干输入输出维度的前提下补充全局-局部关联。</li>
+                    <li><strong>落地点位：</strong> 以 Block 内 LocalAggregation 为插入点新增 GLA 分支，避免改动后续层。</li>
+                    <li><strong>可扩展性：</strong> A/B/C 统一抽象为模式开关，后续消融只需切 cfg。</li>
+                </ul>
+            </div>
+            <div>
+                <h3 style="color: #16a34a; margin-bottom: 16px;">
+                    <i class="fa-solid fa-diagram-project"></i> 技术路线
+                </h3>
+                <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 6px;">
+                    <div style="background: #f8fafc; border: 1px solid #e5e7eb; padding: 12px 16px; border-radius: 10px;">
+                        输入点云 / 采样与邻域构建
+                    </div>
+                    <div style="text-align: center; color: #9ca3af;">
+                        <i class="fa-solid fa-arrow-down"></i>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e5e7eb; padding: 12px 16px; border-radius: 10px;">
+                        LocalAggregation（基线路径）
+                    </div>
+                    <div style="text-align: center; color: #9ca3af;">
+                        <i class="fa-solid fa-arrow-down"></i>
+                    </div>
+                    <div style="background: #ecfeff; border: 1px solid #a5f3fc; padding: 12px 16px; border-radius: 10px;">
+                        GLA（新增分支/替换位）
+                    </div>
+                    <div style="text-align: center; color: #9ca3af;">
+                        <i class="fa-solid fa-arrow-down"></i>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e5e7eb; padding: 12px 16px; border-radius: 10px;">
+                        融合 + MLP + Head
+                    </div>
+                </div>
+                <p style="font-size: 16px; color: #6b7280; margin-top: 12px;">
+                    A/B/C 通过串联 / 并联 / 替换关系切换技术路线，不改变主干维度接口。
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 11: Diff - New GLA -->
+<div class="slide-container" id="slide11">
+    <h2 class="slide-title">核心代码 Diff：GLA 模块新增</h2>
+    <div class="content-area">
+        <div class="two-column" style="align-items: start;">
+            <div>
+                <h3 style="margin-bottom: 12px; color: #64748b;">
+                    <i class="fa-regular fa-file-code"></i> 旧代码（无 GLA 类）
+                </h3>
+                <pre style="background: #0f172a; color: #cbd5e1; padding: 16px; border-radius: 12px; border: 1px solid #1f2937; font-size: 13px; line-height: 1.45; white-space: pre-wrap;"># local_aggregation.py (before)
+class LocalAggregation(nn.Module):
+    def __init__(..., aggr_args, ...):
+        aggr_type = aggr_args.get('NAME', 'convpool')
+        feature_type = aggr_args.get('feature_type', 'dp_fj')
+        reduction = aggr_args.get('reduction', 'max')
+        use_inverted_dims = aggr_args.get('use_inverted_dims', False)
+        use_pooled_as_identity = aggr_args.get('use_pooled_as_identity', False)
+
+        if aggr_type.lower() == 'convpool':
+            self.SA_CONFIG_operator = ConvPool(...)
+        elif aggr_type.lower() == 'assa':
+            self.SA_CONFIG_operator = ASSA(...)
+        else:
+            raise NotImplementedError(...)</pre>
+            </div>
+            <div>
+                <h3 style="margin-bottom: 12px; color: #16a34a;">
+                    <i class="fa-solid fa-file-code"></i> 新代码（GLA 类 + A/B/C 开关）
+                </h3>
+                <pre style="background: #0b1324; color: #e2e8f0; padding: 16px; border-radius: 12px; border: 1px solid #0f172a; font-size: 13px; line-height: 1.45; white-space: pre-wrap;"><span style="color: #22c55e;">+class GLA(nn.Module):</span>
+    def __init__(..., gla_args=None, **kwargs):
+        """Graph Local-Global Aggregation with optional A/B/C switches."""
+        super(GLA, self).__init__()
+        <span style="background: #14532d; color: #bbf7d0; padding: 0 4px; border-radius: 4px;">gla_args = gla_args or {}</span>
+        <span style="background: #14532d; color: #bbf7d0; padding: 0 4px; border-radius: 4px;">self.enable_A = bool(gla_args.get('enable_A', False))</span>
+        <span style="background: #14532d; color: #bbf7d0; padding: 0 4px; border-radius: 4px;">self.enable_B = bool(gla_args.get('enable_B', False))</span>
+        <span style="background: #14532d; color: #bbf7d0; padding: 0 4px; border-radius: 4px;">self.enable_C = bool(gla_args.get('enable_C', False))</span>
+        ...
+        if self.enable_A:
+            self.a_mlp = nn.Sequential(...)
+        if self.enable_B:
+            self.b_gate = nn.Sequential(...)
+        if self.enable_C:
+            self.c_attn = nn.Sequential(...)</pre>
+            </div>
+        </div>
+        <p style="font-size: 16px; color: #6b7280; margin-top: 12px;">
+            <strong>说明：</strong> 新增 GLA 类并内置 A/B/C 细分开关，功能点集中在模块内部，便于后续消融。
+        </p>
+    </div>
+</div>
+
+<!-- Slide 12: Diff - LocalAggregation Route -->
+<div class="slide-container" id="slide12">
+    <h2 class="slide-title">核心代码 Diff：插入点与路由开关</h2>
+    <div class="content-area">
+        <div class="two-column" style="align-items: start;">
+            <div>
+                <h3 style="margin-bottom: 12px; color: #64748b;">
+                    <i class="fa-regular fa-file-code"></i> 旧代码（LocalAggregation 路由）
+                </h3>
+                <pre style="background: #0f172a; color: #cbd5e1; padding: 16px; border-radius: 12px; border: 1px solid #1f2937; font-size: 13px; line-height: 1.45; white-space: pre-wrap;"># local_aggregation.py (before)
+aggr_type = aggr_args.get('NAME', 'convpool')
+feature_type = aggr_args.get('feature_type', 'dp_fj')
+reduction = aggr_args.get('reduction', 'max')
+use_inverted_dims = aggr_args.get('use_inverted_dims', False)
+use_pooled_as_identity = aggr_args.get('use_pooled_as_identity', False)
+
+if aggr_type.lower() == 'convpool':
+    self.SA_CONFIG_operator = ConvPool(...)
+elif aggr_type.lower() == 'assa':
+    self.SA_CONFIG_operator = ASSA(...)
+else:
+    raise NotImplementedError(...)</pre>
+            </div>
+            <div>
+                <h3 style="margin-bottom: 12px; color: #16a34a;">
+                    <i class="fa-solid fa-file-code"></i> 新代码（加入 GLA + gla_args）
+                </h3>
+                <pre style="background: #0b1324; color: #e2e8f0; padding: 16px; border-radius: 12px; border: 1px solid #0f172a; font-size: 13px; line-height: 1.45; white-space: pre-wrap;"># local_aggregation.py (after)
+aggr_type = aggr_args.get('NAME', 'convpool')
+feature_type = aggr_args.get('feature_type', 'dp_fj')
+reduction = aggr_args.get('reduction', 'max')
+use_inverted_dims = aggr_args.get('use_inverted_dims', False)
+use_pooled_as_identity = aggr_args.get('use_pooled_as_identity', False)
+<span style="background: #14532d; color: #bbf7d0; padding: 0 4px; border-radius: 4px;">gla_args = aggr_args.get('gla_args', {})</span>
+
+if aggr_type.lower() == 'convpool':
+    self.SA_CONFIG_operator = ConvPool(...)
+elif aggr_type.lower() == 'assa':
+    self.SA_CONFIG_operator = ASSA(...)
+<span style="color: #22c55e;">elif aggr_type.lower() == 'gla':</span>
+<span style="background: #14532d; color: #bbf7d0; padding: 0 4px; border-radius: 4px;">    self.SA_CONFIG_operator = GLA(..., gla_args=gla_args)</span>
+else:
+    raise NotImplementedError(...)</pre>
+            </div>
+        </div>
+        <p style="font-size: 16px; color: #6b7280; margin-top: 12px;">
+            <strong>说明：</strong> 插入点仍在 LocalAggregation 内，通过 aggr_type 路由到 GLA，cfg 仅需新增 <span class="mono-text">gla_args</span> 即可控制模式。
+        </p>
+    </div>
+</div>
+
+<!-- Slide 13: Insertion Point -->
+<div class="slide-container" id="slide13">
+    <h2 class="slide-title">Block 内插入点与结构示意</h2>
+    <div class="content-area">
+        <div class="two-column" style="align-items: start;">
+            <div style="background: #f9fafb; padding: 24px; border-radius: 12px; border: 1px solid #e5e7eb;">
+                <h3 style="margin-bottom: 16px; color: #111827;">
+                    <i class="fa-regular fa-square"></i> Baseline Block
+                </h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;">
+                    <span style="background: #e5e7eb; padding: 6px 12px; border-radius: 8px;">Input</span>
+                    <i class="fa-solid fa-arrow-right" style="color: #9ca3af;"></i>
+                    <span style="background: #e5e7eb; padding: 6px 12px; border-radius: 8px;">LocalAggregation</span>
+                    <i class="fa-solid fa-arrow-right" style="color: #9ca3af;"></i>
+                    <span style="background: #e5e7eb; padding: 6px 12px; border-radius: 8px;">MLP</span>
+                    <i class="fa-solid fa-arrow-right" style="color: #9ca3af;"></i>
+                    <span style="background: #e5e7eb; padding: 6px 12px; border-radius: 8px;">Output</span>
+                </div>
+                <p style="font-size: 16px; color: #6b7280;">保留原路径作为 Base 对照，不引入额外分支。</p>
+            </div>
+            <div style="background: #f0fdf4; padding: 24px; border-radius: 12px; border: 1px solid #bbf7d0;">
+                <h3 style="margin-bottom: 16px; color: #166534;">
+                    <i class="fa-solid fa-code-branch"></i> GLA 插入后的 Block
+                </h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;">
+                    <span style="background: #dcfce7; padding: 6px 12px; border-radius: 8px;">Input</span>
+                    <i class="fa-solid fa-arrow-right" style="color: #86efac;"></i>
+                    <span style="background: #dcfce7; padding: 6px 12px; border-radius: 8px;">LocalAggregation</span>
+                    <i class="fa-solid fa-arrow-right" style="color: #86efac;"></i>
+                    <span style="background: #a7f3d0; padding: 6px 12px; border-radius: 8px;">GLA (新增)</span>
+                    <i class="fa-solid fa-arrow-right" style="color: #86efac;"></i>
+                    <span style="background: #dcfce7; padding: 6px 12px; border-radius: 8px;">Fusion</span>
+                    <i class="fa-solid fa-arrow-right" style="color: #86efac;"></i>
+                    <span style="background: #dcfce7; padding: 6px 12px; border-radius: 8px;">Output</span>
+                </div>
+                <ul>
+                    <li><strong>构造期：</strong> 在 Block 初始化中注册 GLA 与融合模块实例。</li>
+                    <li><strong>前向期：</strong> forward 内新增分支路由，支持串联 / 并联 / 替换。</li>
+                    <li><strong>接口对齐：</strong> 统一输入输出维度，避免改动后续层与训练脚本。</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 14: A/B/C Routing -->
+<div class="slide-container" id="slide14">
+    <h2 class="slide-title">A/B/C 方案与开关化实现</h2>
+    <div class="content-area">
+        <div class="two-column" style="align-items: start;">
+            <div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>模式</th>
+                            <th>路径/结构</th>
+                            <th>说明</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>A</strong></td>
+                            <td>LocalAggregation → GLA</td>
+                            <td>串联增强，沿用原主干顺序</td>
+                        </tr>
+                        <tr>
+                            <td><strong>B</strong></td>
+                            <td>LocalAggregation ∥ GLA → 融合</td>
+                            <td>并联分支后融合</td>
+                        </tr>
+                        <tr>
+                            <td><strong>C</strong></td>
+                            <td>GLA 替换 LocalAggregation</td>
+                            <td>最小侵入式替换</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="font-size: 16px; color: #6b7280; margin-top: 12px;">
+                    AB / ABC 通过 cfg 同时启用多分支，复用同一融合接口与主干输出。
+                </p>
+            </div>
+            <div style="background: #f8fafc; padding: 24px; border-radius: 12px; border: 1px dashed #cbd5e1;">
+                <h3 style="margin-bottom: 16px;">
+                    <i class="fa-solid fa-toggle-on"></i> 开关化落地动作
+                </h3>
+                <ul>
+                    <li><strong>配置入口：</strong> 通过 cfg 的 mode/flags 选择 A/B/C/AB/ABC，6 份 cfg 与代码一一对应。</li>
+                    <li><strong>初始化：</strong> 按模式创建/注册 GLA 与融合模块，默认行为保持不变。</li>
+                    <li><strong>前向路由：</strong> forward 内按模式切换串联 / 并联 / 替换路径。</li>
+                    <li><strong>兼容性：</strong> 输出维度不变，训练脚本无需改动。</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Slide 15: Next Steps -->
+<div class="slide-container" id="slide15">
+    <h2 class="slide-title">下一步计划与风险管理</h2>
+    <div class="content-area">
+        <div class="two-column" style="align-items: start;">
+            <div>
+                <h3 style="margin-bottom: 20px;">近期计划</h3>
+                <ul style="list-style: none; padding: 0;">
+                    <li>
+                        <i class="fa-regular fa-square" style="color: #3b82f6;"></i>
+                        <strong>完成基线训练：</strong> 等待 Epoch 100 跑完，自动运行测试集，更新 Base 指标。
+                    </li>
+                    <li>
+                        <i class="fa-regular fa-square" style="color: #3b82f6;"></i>
+                        <strong>启动消融实验：</strong> 并行启动 Config A, B, C 的训练任务。
+                    </li>
+                    <li>
+                        <i class="fa-regular fa-square" style="color: #3b82f6;"></i>
+                        <strong>可视化对比：</strong> 确保持用完全相同的 Block ID (0/1/2) 生成新模型的对比图，保证公平性。
+                    </li>
+                </ul>
+            </div>
+            <div style="background: #fef2f2; padding: 30px; border-radius: 12px; border: 1px solid #fecaca;">
+                <h3 style="color: #dc2626; margin-bottom: 15px;">
+                    <i class="fa-solid fa-triangle-exclamation"></i> 风险管理
+                </h3>
+                <p style="font-size: 18px;">
+                    <strong>计算资源瓶颈：</strong> 单卡串行训练较慢（约 24h/模型），消融矩阵耗时长。
+                </p>
+                <p style="font-size: 18px; margin-top: 10px;">
+                    <strong>应对方案（多卡并行）：</strong> 下周迁移到多卡集群，将 A/B/C 同时开跑；AB/ABC 视资源追加。
+                </p>
+                <p style="font-size: 18px; margin-top: 10px;">
+                    <strong>并行方式：</strong> 同一配置不同卡独立训练（任务级并行），每张卡跑一个 cfg。
+                </p>
+                <p style="font-size: 18px; margin-top: 10px;">
+                    <strong>参考租用成本（元/卡/小时）：</strong><br>
+                    RTX PRO 6000 96G：4.97 ｜ H800 80G：8.88 ｜ RTX 5090 32G：2.39 ｜ vGPU 48G：2.88 ｜ vGPU 32G：1.58
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+</body>
+
+<script>
+  (function () {
+    const slides = Array.from(document.querySelectorAll('.slide-container'));
+    const hud = document.getElementById('hud');
+    let idx = 0;
+
+    function show(i) {
+      idx = Math.max(0, Math.min(slides.length - 1, i));
+      slides.forEach((s, k) => s.classList.toggle('active', k === idx));
+      if (hud) hud.textContent = `${idx + 1} / ${slides.length}`;
+    }
+
+    function next() { show(idx + 1); }
+    function prev() { show(idx - 1); }
+
+    // Default to presentation mode unless ?edit=1 is provided
+    if (!location.search.includes('edit=1')) {
+      document.body.classList.add('present');
+      show(0);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') next();
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev();
+        if (e.key === 'Home') show(0);
+        if (e.key === 'End') show(slides.length - 1);
+      });
+
+      document.addEventListener('click', (e) => {
+        // avoid accidental selection in inputs
+        if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') next();
+      });
+    }
+  })();
+</script>
+</html>
